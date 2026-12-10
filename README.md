@@ -2,27 +2,88 @@
 
 The built-in certutil utility in CMD is not ideal for use in a Dockerfile, primarily because it prints out multiple lines and lacks a -c option for file verification. To avoid relying on third-party solutions from unknown authors, I've created my own sha256sum.exe utility.
 
-## Requirements
-
-The _Makefile_ is designed for use with MSVC. Specifically, I've developed it using VS 2022 version v17.7.4.
-
 ## Building sha256sum.exe
+
+There are three ways to build the program. All of them compile the same sources in _src/_.
+
+The same binary runs on everything from Windows NT 4.0 to current Windows: it hashes through the OS (`bcrypt.dll`) where that exists and with its own SHA-256 implementation where it doesn't. See [SHA-256 backend](#sha-256-backend). The MinGW builds target Windows NT 4.0 and later, see [Running on Windows NT 4.0](#running-on-windows-nt-40).
+
+| Build                   | Toolchain                    | Files                       |
+| ----------------------- | ---------------------------- | --------------------------- |
+| [MSVC](#msvc)           | Visual Studio (MSBuild)      | _Makefile_, _sha256sum.sln_ |
+| [MinGW](#mingw)         | i686 MinGW-w64 and GNU make  | _GNUmakefile_               |
+| [GN-Legacy](#gn-legacy) | GN-Legacy (MinGW GCC/Clang)  | _BUILD.gn_                  |
+
+### MSVC
+
+The _Makefile_ is an NMAKE wrapper around `msbuild` and the Solution file. It was developed with VS 2022.
 
 1. Open the _x64 Native Tools Command Prompt for VS 2022_.
 2. Navigate to the folder containing the Makefile.
-3. Run the `msbuild` command.
+3. Run `nmake`.
 
-Alternatively, you can open the Solution file in the Visual Studio IDE.
+| Command       | Result                                                          |
+| ------------- | --------------------------------------------------------------- |
+| `nmake`       | Release build, written to `bin\x64\Release\sha256sum.exe`       |
+| `nmake debug` | Debug build                                                     |
+| `nmake test`  | builds everything and runs the unit tests with `vstest.console` |
+| `nmake clean` | removes the Debug and Release build output                      |
 
-### Building with GN-Legacy (MinGW, Windows 2000+)
+Alternatively, run `msbuild sha256sum.sln` yourself or open the Solution file in the Visual Studio IDE.
 
-The _BUILD.gn_ file builds the program with [GN-Legacy](https://github.com/Alex313031/gn-legacy) for legacy Windows. SHA-256 is implemented in _src/sha256_core.c_ rather than through the OS crypto APIs, so the binary has no dependency on `bcrypt.dll` (Vista+).
+### MinGW
+
+The _GNUmakefile_ builds a 32 bit executable for Windows NT 4.0 and later with i686 MinGW-w64, either cross compiled from Linux or natively on Windows. GNU make picks it over the NMAKE _Makefile_ automatically.
+
+1. Make sure `i686-w64-mingw32-gcc`, `i686-w64-mingw32-g++` and `i686-w64-mingw32-windres` are in your `PATH`.
+2. Navigate to the folder containing the GNUmakefile.
+3. Run `make`.
+
+| Command                | Result                                                              |
+| ---------------------- | ------------------------------------------------------------------- |
+| `make`                 | Release build, written to `out/mingw/Release/sha256sum.exe`         |
+| `make BUILDTYPE=Debug` | Debug build, written to `out/mingw/Debug/sha256sum.exe`             |
+| `make test`            | builds and runs the unit tests (through `wine` when not on Windows) |
+| `make clean`           | removes `out/mingw`                                                 |
+
+If your MinGW tools have no `i686-w64-mingw32-` prefix, run `make CROSS=`. To run the tests with something other than Wine, set `RUNNER`, e.g. `make test RUNNER=`.
+
+### GN-Legacy
+
+The _BUILD.gn_ file builds the program with [GN-Legacy](https://github.com/Alex313031/gn-legacy).
 
 1. Check this repository out as `src/sha256sum` inside a GN-Legacy checkout and add `"sha256sum:sha256sum_all"` to `src/BUILD.gn`.
-2. Set `winver = "2000"` (or newer) in the _args.gn_ of your output directory.
+2. Set `winver = "NT4"` (or newer) in the _args.gn_ of your output directory.
 3. Run `./ninja -C out/<dir> sha256sum_all`.
 
-This produces `sha256sum.exe` and `sha256sum_test/sha256sum_test.exe`. The latter runs the unit tests from _tests/_ without Visual Studio's test framework; its exit code is the number of failed tests.
+This produces `sha256sum.exe` and `sha256sum_test/sha256sum_test.exe`.
+
+### SHA-256 backend
+
+_src/sha256_core.c_ has two implementations of SHA-256, and the program picks one when it starts:
+
+| Backend  | Used when                               | Description                                             |
+| -------- | --------------------------------------- | ------------------------------------------------------- |
+| bcrypt   | the OS has `bcrypt.dll` (Windows Vista+) | hashes through the OS with CNG, the original code path  |
+| built-in | everywhere else                         | self-contained SHA-256, no extra DLLs                   |
+
+Nothing links against `bcrypt.dll`. At startup the program tries to load it from the system directory and looks up the functions it needs with `GetProcAddress`; the module handle and function pointers are kept for the rest of the run. If the DLL or any of the functions is missing, or the OS implementation can't be set up for a file, the built-in implementation is used instead. Both produce the same hashes.
+
+To leave the `bcrypt.dll` lookup out and always use the built-in implementation, define `SHA256_NO_BCRYPT` at build time:
+
+| Build     | Always use the built-in implementation      |
+| --------- | ------------------------------------------- |
+| MSVC      | `set CL=/DSHA256_NO_BCRYPT` before `nmake`  |
+| MinGW     | `make NO_BCRYPT=1`, written to `out/mingw/<BUILDTYPE>-nobcrypt` |
+| GN-Legacy | `sha256_no_bcrypt = true` in _args.gn_      |
+
+### Running on Windows NT 4.0
+
+Windows NT 4.0 is expected to have Service Pack 6 and Internet Explorer 4.0 or later with the Windows Desktop Update installed. Among other things that provides `shlwapi.dll`, which the program needs and a bare Windows NT 4.0 install doesn't have.
+
+### Unit tests
+
+The tests in _tests/_ are written against Visual Studio's CppUnitTest framework, which the MSVC build uses directly. The MinGW and GN-Legacy builds compile the same tests into a console program, `sha256sum_test.exe`, using the small stand-in for that framework in _tests/gn/_. It runs the whole suite with the built-in SHA-256 and, when the OS has `bcrypt.dll`, a second time through that. Its exit code is the number of failed tests.
 
 ## Usage
 
