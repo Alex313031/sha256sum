@@ -60,7 +60,7 @@
 // Adhere to semver -> semver.org
 #define MAJOR_VERSION 2
 #define MINOR_VERSION 0
-#define PATCH_VERSION 6
+#define PATCH_VERSION 7
 
 #define VERSION_STRING _VERSION(MAJOR_VERSION, MINOR_VERSION, PATCH_VERSION)
 

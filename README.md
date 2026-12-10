@@ -100,6 +100,9 @@ sha256sum [OPTION]... [FILE]...
 | -s, --status       | don't print anything, just return status code                                           |
 | -w, --warn         | shows SHA256SUMS errors                                                                 |
 | -v, --version      | shows program's version                                                                 |
+| -h, --help         | shows the program's version and help for all options                                    |
+
+When the program is started without arguments from Explorer (for example by double clicking it), it shows the same help and waits for a key press before its console window closes. Started without arguments from a command prompt, it prints a short usage message and exits with code 2.
 
 ### Examples
 

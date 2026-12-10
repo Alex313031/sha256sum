@@ -72,6 +72,32 @@ public:
         Assert::AreEqual(args.showVersion, TRUE);
     }
 
+    TEST_METHOD(TestHelp)
+    {
+        LPWSTR argv[] = { L"prog", L"-h" };
+        int argc = 2;
+        Args args = { 0 };
+
+        ErrorCode act = ParseArgs(&args, argc, argv);
+        ErrorCode exp = SUCCESS;
+
+        Assert::AreEqual((int)act, (int)exp);
+        Assert::AreEqual(args.showHelp, TRUE);
+    }
+
+    TEST_METHOD(TestHelpLong)
+    {
+        LPWSTR argv[] = { L"prog", L"--help" };
+        int argc = 2;
+        Args args = { 0 };
+
+        ErrorCode act = ParseArgs(&args, argc, argv);
+        ErrorCode exp = SUCCESS;
+
+        Assert::AreEqual((int)act, (int)exp);
+        Assert::AreEqual(args.showHelp, TRUE);
+    }
+
     TEST_METHOD(TestTextMode)
     {
         LPWSTR argv[] = { L"prog", L"-t" };

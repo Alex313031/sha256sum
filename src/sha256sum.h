@@ -70,6 +70,7 @@ typedef struct prog_args
     BOOL status;
     BOOL warn;
     BOOL showVersion;
+    BOOL showHelp;
     BOOL textMode;
 } Args;
 
@@ -81,6 +82,7 @@ extern "C" {
 // SAL 2 spellings: MinGW leaves __in/__out undefined in C++, where they
 // collide with identifiers used inside libstdc++.
 ErrorCode ParseArgs(_Out_ Args*, _In_ int, _In_ LPWSTR[]);
+void PrintHelp(void);
 
 ErrorCode CalcHash(_In_ Args*, _Out_ LPWSTR*, _In_ LPWSTR);
 ErrorCode PrintHash(_In_ Args*, _In_ LPWSTR, _In_ LPWSTR);

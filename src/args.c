@@ -7,11 +7,44 @@ void PrintUsage(__in LPWSTR prog, __in_opt LPWSTR message)
     if (NULL != message)
     {
         wprintf(L"%ls\n", message);
+    } else {
+        wprintf(L"\n");
     }
 
     wchar_t msg[MAX_PATH + 50];
     wsprintfW(msg, L"Usage: %ls [-c sha256sums_file] [file...]\n", prog);
     WriteMsg(GetStdHandle(STD_OUTPUT_HANDLE), msg);
+    WriteMsg(GetStdHandle(STD_OUTPUT_HANDLE), L"Try '-h' or '--help' for more information.\n");
+}
+
+// -h, --help: program version and every available flag
+void PrintHelp(void)
+{
+    HANDLE handle = GetStdHandle(STD_OUTPUT_HANDLE);
+
+    WriteMsg(handle,
+             L"sha256sum version " VERSION_STRING L"\r\n"
+             L"Print or check SHA256 checksums.\r\n"
+             L"\r\n"
+             L"Usage: sha256sum [OPTION]... [FILE]...\r\n"
+             L"       sha256sum -c SHA256SUMS.txt\r\n"
+             L"\r\n");
+    WriteMsg(handle,
+             L"Options:\r\n"
+             L"  -c, --check <FILE>  Read checksums from FILE and check them;\r\n"
+             L"                      input must be UTF-8 encoded.\r\n"
+             L"  -b, --binary        Read in binary mode, this is the default.\r\n"
+             L"  -t, --text          Read in text mode - not supported: files are\r\n"
+             L"                      always read in binary mode.\r\n"
+             L"  -q, --quiet         Don't print OK, only FAILED if checks fail.\r\n"
+             L"  -s, --status        Don't print anything, just return the status code.\r\n"
+             L"  -w, --warn          Show SHA256SUMS errors.\r\n"
+             L"  -v, --version       Show program version.\r\n"
+             L"  -h, --help          Show this help.\r\n"
+             L"\r\n");
+    WriteMsg(handle,
+             L"FILE may contain the wildcards * and ?. Each output line is the checksum,\r\n"
+             L"a space, a '*' marking binary mode, and the file name.\r\n");
 }
 
 ErrorCode ParseArgs(__out Args* args, __in int argc, __in LPWSTR argv[])
@@ -26,6 +59,7 @@ ErrorCode ParseArgs(__out Args* args, __in int argc, __in LPWSTR argv[])
     args->status = FALSE;
     args->warn = FALSE;
     args->showVersion = FALSE;
+    args->showHelp = FALSE;
     args->textMode = FALSE;
 
     // check if there are any argments given
@@ -38,6 +72,13 @@ ErrorCode ParseArgs(__out Args* args, __in int argc, __in LPWSTR argv[])
 
     for (int i = 1; i < argc; ++i)
     {
+        // -h, --help
+        if (wcscmp(argv[i], L"-h") == 0 || wcscmp(argv[i], L"--help") == 0)
+        {
+            args->showHelp = TRUE;
+            goto Cleanup;
+        }
+
         // -v, --version
         if (wcscmp(argv[i], L"-v") == 0 || wcscmp(argv[i], L"--version") == 0)
         {
