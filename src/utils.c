@@ -28,6 +28,36 @@ void RemoveBinaryPrefix(LPWSTR str)
     }
 }
 
+// Prints why hashing failed and maps the failure to the program's exit code.
+// Only hashing through bcrypt.dll can fail.
+static ErrorCode ReportHashError(__in Args* args, Sha256Status hashStatus, long osStatus)
+{
+    ErrorCode status;
+    LPCWSTR format;
+
+    if (hashStatus == SHA256_FAILED_TO_HASH)
+    {
+        status = CALC_HASH_FAILED_TO_HASH;
+        format = L"data hashing failed: %ld\r\n";
+    }
+    else
+    {
+        status = CALC_HASH_FAILED_TO_FINISH_HASH;
+        format = L"hash finalization failed: %ld\r\n";
+    }
+
+    if (!args->status)
+    {
+        HRESULT hr = StringCchPrintfW(msg, _countof(msg), format, osStatus);
+        if (SUCCEEDED(hr))
+        {
+            WriteMsg(GetStdHandle(STD_ERROR_HANDLE), msg);
+        }
+    }
+
+    return status;
+}
+
 ErrorCode CalcHash(__in Args* args, __out LPWSTR* file_hash, __in LPWSTR file)
 {
     static BYTE buffer[READ_BUFFER_SIZE];
@@ -36,6 +66,7 @@ ErrorCode CalcHash(__in Args* args, __out LPWSTR* file_hash, __in LPWSTR file)
     HANDLE hFile;
     DWORD dwBytesRead;
     Sha256Ctx ctx;
+    Sha256Status hashStatus;
     BYTE digest[SHA256_DIGEST_SIZE];
 
     *file_hash = NULL;
@@ -92,10 +123,20 @@ ErrorCode CalcHash(__in Args* args, __out LPWSTR* file_hash, __in LPWSTR file)
             break;
         }
 
-        Sha256Update(&ctx, buffer, dwBytesRead);
+        hashStatus = Sha256Update(&ctx, buffer, dwBytesRead);
+        if (hashStatus != SHA256_OK)
+        {
+            status = ReportHashError(args, hashStatus, ctx.osStatus);
+            goto Cleanup;
+        }
     }
 
-    Sha256Final(&ctx, digest);
+    hashStatus = Sha256Final(&ctx, digest);
+    if (hashStatus != SHA256_OK)
+    {
+        status = ReportHashError(args, hashStatus, ctx.osStatus);
+        goto Cleanup;
+    }
 
     // Output the hash
     *file_hash = malloc((SHA256_DIGEST_SIZE * 2 + 1) * sizeof(WCHAR));
@@ -121,6 +162,7 @@ ErrorCode CalcHash(__in Args* args, __out LPWSTR* file_hash, __in LPWSTR file)
     }
 
 Cleanup:
+    Sha256Free(&ctx);
     CloseHandle(hFile);
 
     return status;

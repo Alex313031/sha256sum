@@ -1,10 +1,12 @@
 // Test runner for the CppUnitTest.h stand-in in this directory.
-// Runs every registered TEST_METHOD and returns the number of failures.
+// Runs every registered TEST_METHOD, once per available SHA-256 backend, and
+// returns the number of failures.
 
 #include <windows.h>
 #include <stdio.h>
 
 #include "CppUnitTest.h"
+#include "sha256_core.h"
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
@@ -29,12 +31,13 @@ static void ChangeToExeDir()
     }
 }
 
-int wmain()
+// Runs every test, returns the number that failed.
+static int RunTests(const char* backend)
 {
-    ChangeToExeDir();
-
     const std::vector<TestCase>& tests = TestRegistry();
     int failed = 0;
+
+    printf("== SHA-256 backend: %s\n", backend);
 
     for (size_t i = 0; i < tests.size(); ++i)
     {
@@ -57,6 +60,28 @@ int wmain()
         fflush(stdout);
     }
 
-    printf("\n%d tests, %d passed, %d failed\n", (int)tests.size(), (int)tests.size() - failed, failed);
+    printf("\n%d tests, %d passed, %d failed (%s)\n\n", (int)tests.size(), (int)tests.size() - failed, failed, backend);
+    return failed;
+}
+
+int wmain()
+{
+    ChangeToExeDir();
+
+    // The built-in SHA-256 always runs. The suite runs a second time through
+    // bcrypt.dll when this OS (and this build) has it.
+    g_useBcrypt = FALSE;
+    int failed = RunTests("built-in");
+
+    if (Sha256LoadBcrypt())
+    {
+        failed += RunTests("bcrypt.dll");
+    }
+    else
+    {
+        printf("== SHA-256 backend: bcrypt.dll not available, skipped\n\n");
+    }
+
+    printf("%d failed in total\n", failed);
     return failed;
 }

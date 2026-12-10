@@ -77,5 +77,8 @@ int run(int argc, LPWSTR argv[])
 
 int wmain(int argc, LPWSTR argv[])
 {
+    // hash through the OS when it can (Vista+), with the built-in SHA-256 otherwise
+    Sha256LoadBcrypt();
+
     return run(argc, argv);
 }

@@ -1,5 +1,12 @@
 # GN-Legacy build of sha256sum
 
+declare_args() {
+  # sha256sum hashes through the OS (bcrypt.dll) when it finds it at runtime,
+  # and with its built-in SHA-256 otherwise. Setting this leaves the bcrypt
+  # lookup out (SHA256_NO_BCRYPT), so the built-in code is used everywhere.
+  sha256_no_bcrypt = false
+}
+
 group("sha256sum_all") {
   public_deps = [
     ":sha256sum_win32",
@@ -75,6 +82,11 @@ copy("sha256sum_test_data") {
 
 config("sha256sum_config") {
   include_dirs = [ "./src" ]
+
+  defines = []
+  if (sha256_no_bcrypt) {
+    defines += [ "SHA256_NO_BCRYPT" ]
+  }
 
   libs = [ "shlwapi" ]
 }

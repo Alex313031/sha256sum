@@ -22,11 +22,11 @@
 #include "winsdkver.h"
 
 #ifndef _WIN32_WINNT
- #define _WIN32_WINNT 0x0500 // Windows 2000
+ #define _WIN32_WINNT 0x0400 // Windows NT 4.0
 #endif
 
 #ifndef WINVER
- #define WINVER 0x0500 // Same as _WIN32_WINNT above
+ #define WINVER 0x0400 // Same as _WIN32_WINNT above
 #endif
 
 #ifndef _WIN64_WINNT
@@ -34,7 +34,7 @@
 #endif
 
 #ifndef _WIN32_IE
- #define _WIN32_IE 0x0501 // Minimum Internet Explorer version for common controls
+ #define _WIN32_IE 0x0400 // Minimum Internet Explorer version for common controls
 #endif
 
 #include "sdkddkver.h"
@@ -60,7 +60,7 @@
 // Adhere to semver -> semver.org
 #define MAJOR_VERSION 2
 #define MINOR_VERSION 0
-#define PATCH_VERSION 5
+#define PATCH_VERSION 6
 
 #define VERSION_STRING _VERSION(MAJOR_VERSION, MINOR_VERSION, PATCH_VERSION)
 
