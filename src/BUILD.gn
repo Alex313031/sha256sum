@@ -1,0 +1,50 @@
+# Copyright (c) 2026 Alex313031.
+
+# sha256sum.exe
+
+declare_args() {
+  # sha256sum hashes through the OS (bcrypt.dll) when it finds it at runtime,
+  # and with its built-in SHA-256 otherwise. Setting this leaves the bcrypt
+  # lookup out (SHA256_NO_BCRYPT), so the built-in code is used everywhere.
+  sha256_no_bcrypt = false
+}
+
+# Everything except main(), shared by the program and its tests.
+source_set("sha256sum_lib") {
+  public_configs = [ ":sha256sum_config" ]
+
+  sources = [
+    "args.c",
+    "framework.h",
+    "sha256_core.c",
+    "sha256_core.h",
+    "sha256sum.h",
+    "utils.c",
+    "version.h",
+  ]
+}
+
+executable("sha256sum_win32") {
+  configs -= [ "//build/config/win:windowed_subsystem" ]
+  configs += [ "//build/config/win:console_subsystem" ]
+
+  sources = [
+    "sha256sum.c",
+    "sha256sum.rc",
+  ]
+
+  deps = [ ":sha256sum_lib" ]
+
+  output_name = "sha256sum"
+}
+
+config("sha256sum_config") {
+  include_dirs = [ "." ]
+
+  defines = []
+  if (sha256_no_bcrypt) {
+    defines += [ "SHA256_NO_BCRYPT" ]
+  }
+
+  libs = [ "shlwapi" ]
+}

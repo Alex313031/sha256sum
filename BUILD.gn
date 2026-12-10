@@ -1,103 +1,10 @@
-# GN-Legacy build of sha256sum
+# Copyright (c) 2026 Alex313031.
 
-declare_args() {
-  # sha256sum hashes through the OS (bcrypt.dll) when it finds it at runtime,
-  # and with its built-in SHA-256 otherwise. Setting this leaves the bcrypt
-  # lookup out (SHA256_NO_BCRYPT), so the built-in code is used everywhere.
-  sha256_no_bcrypt = false
-}
+# GN-Legacy build of sha256sum
 
 group("sha256sum_all") {
   public_deps = [
-    ":sha256sum_win32",
-    ":sha256sum_win32_tests",
-  ]
-}
-
-# Everything except main(), shared by the program and its tests.
-source_set("sha256sum_lib") {
-  public_configs = [ ":sha256sum_config" ]
-
-  sources = [
-    "src/args.c",
-    "src/framework.h",
-    "src/sha256_core.c",
-    "src/sha256_core.h",
-    "src/sha256sum.h",
-    "src/utils.c",
-    "src/version.h",
-  ]
-}
-
-executable("sha256sum_win32") {
-  configs -= [ "//build/config/win:windowed_subsystem" ]
-  configs += [ "//build/config/win:console_subsystem" ]
-
-  sources = [
-    "src/sha256sum.c",
-    "src/sha256sum.rc",
-  ]
-
-  deps = [ ":sha256sum_lib" ]
-
-  output_name = "sha256sum"
-}
-
-# The tests are written against Visual Studio's CppUnitTest framework, which
-# MinGW doesn't have. tests/gn provides a small stand-in for it plus a runner,
-# so the test sources build unmodified into a console program. Run it with no
-# arguments; the exit code is the number of failed tests.
-executable("sha256sum_win32_tests") {
-  configs -= [ "//build/config/win:windowed_subsystem" ]
-  configs += [
-    "//build/config/win:console_subsystem",
-    ":sha256sum_tests_config",
-  ]
-
-  sources = [
-    "tests/args.cc",
-    "tests/gn/CppUnitTest.h",
-    "tests/gn/test_main.cc",
-    "tests/utils.cc",
-  ]
-
-  deps = [
-    ":sha256sum_lib",
-    ":sha256sum_test_data",
-  ]
-
-  # Kept in its own dir, next to the data files the tests read from the cwd.
-  output_dir = "$root_out_dir/sha256sum_test"
-  output_name = "sha256sum_test"
-}
-
-copy("sha256sum_test_data") {
-  sources = [
-    "tests/CalcHashTestFile.txt",
-    "tests/ShasumFailure.txt",
-    "tests/ShasumSuccess.txt",
-  ]
-  outputs = [ "$root_out_dir/sha256sum_test/{{source_file_part}}" ]
-}
-
-config("sha256sum_config") {
-  include_dirs = [ "./src" ]
-
-  defines = []
-  if (sha256_no_bcrypt) {
-    defines += [ "SHA256_NO_BCRYPT" ]
-  }
-
-  libs = [ "shlwapi" ]
-}
-
-config("sha256sum_tests_config") {
-  include_dirs = [ "./tests/gn" ]
-
-  cflags_cc = [
-    # The tests assign wide string literals to LPWSTR and leave some locals
-    # unused, which MSVC accepts.
-    "-Wno-write-strings",
-    "-Wno-unused-variable",
+    "src:sha256sum_win32",
+    "tests:sha256sum_win32_tests",
   ]
 }
