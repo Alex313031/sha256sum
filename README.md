@@ -14,6 +14,16 @@ The _Makefile_ is designed for use with MSVC. Specifically, I've developed it us
 
 Alternatively, you can open the Solution file in the Visual Studio IDE.
 
+### Building with GN-Legacy (MinGW, Windows 2000+)
+
+The _BUILD.gn_ file builds the program with [GN-Legacy](https://github.com/Alex313031/gn-legacy) for legacy Windows. SHA-256 is implemented in _src/sha256_core.c_ rather than through the OS crypto APIs, so the binary has no dependency on `bcrypt.dll` (Vista+).
+
+1. Check this repository out as `src/sha256sum` inside a GN-Legacy checkout and add `"sha256sum:sha256sum_all"` to `src/BUILD.gn`.
+2. Set `winver = "2000"` (or newer) in the _args.gn_ of your output directory.
+3. Run `./ninja -C out/<dir> sha256sum_all`.
+
+This produces `sha256sum.exe` and `sha256sum_test/sha256sum_test.exe`. The latter runs the unit tests from _tests/_ without Visual Studio's test framework; its exit code is the number of failed tests.
+
 ## Usage
 
 ```bash

@@ -216,14 +216,25 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="args.c" />
-    <ClCompile Include="main.c" />
-    <ClCompile Include="sha256.c" />
+    <ClCompile Include="src\args.c" />
+    <ClCompile Include="src\sha256sum.c" />
+    <ClCompile Include="src\utils.c" />
+    <ClCompile Include="src\sha256_core.c" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="sha256sum.h" />
+    <ClInclude Include="src\framework.h" />
+    <ClInclude Include="src\sha256sum.h" />
+    <ClInclude Include="src\sha256_core.h" />
+    <ClInclude Include="src\version.h" />
   </ItemGroup>
   <ItemGroup>
+    <ResourceCompile Include="src\sha256sum.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="src\sha256.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="src\sha256sum.manifest" />
     <None Include=".gitignore" />
     <None Include="README.md" />
     <None Include="SHA256SUMS" />

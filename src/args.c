@@ -1,3 +1,5 @@
+// Command line args handling
+
 #include "sha256sum.h"
 
 void PrintUsage(__in LPWSTR prog, __in_opt LPWSTR message)
@@ -9,7 +11,7 @@ void PrintUsage(__in LPWSTR prog, __in_opt LPWSTR message)
 
     wchar_t msg[MAX_PATH + 50];
     wsprintfW(msg, L"Usage: %ls [-c sha256sums_file] [file...]\n", prog);
-    WriteConsoleW(GetStdHandle(STD_OUTPUT_HANDLE), msg, lstrlenW(msg), NULL, NULL);
+    WriteMsg(GetStdHandle(STD_OUTPUT_HANDLE), msg);
 }
 
 ErrorCode ParseArgs(__out Args* args, __in int argc, __in LPWSTR argv[])

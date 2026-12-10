@@ -1,16 +1,9 @@
-#pragma comment(lib, "bcrypt.lib")
-#pragma comment(lib, "Shlwapi.lib")
-
-#include <strsafe.h>
-#include <shlwapi.h>
-#include <bcrypt.h>
+// Utility functions
 
 #include "sha256sum.h"
 
-#define NT_SUCCESS(Status) (((NTSTATUS)(Status)) >= 0)
-#define STATUS_UNSUCCESSFUL ((NTSTATUS)0xC0000001L)
-
 #define HASH_LENGTH 64
+#define READ_BUFFER_SIZE 65536
 #define LINE_BUFFER_SIZE 1024
 #define MAX_PRINT_MSG_LENGTH 200
 
@@ -37,19 +30,15 @@ void RemoveBinaryPrefix(LPWSTR str)
 
 ErrorCode CalcHash(__in Args* args, __out LPWSTR* file_hash, __in LPWSTR file)
 {
+    static BYTE buffer[READ_BUFFER_SIZE];
+
     ErrorCode status = SUCCESS;
     HANDLE hFile;
     DWORD dwBytesRead;
-    BYTE buffer[LINE_BUFFER_SIZE] = { 0 };
+    Sha256Ctx ctx;
+    BYTE digest[SHA256_DIGEST_SIZE];
 
-    BCRYPT_ALG_HANDLE hAlg = NULL;
-    BCRYPT_HASH_HANDLE hHash = NULL;
-    NTSTATUS hashStatus = STATUS_UNSUCCESSFUL;
-    DWORD cbData = 0,
-          cbHash = 0,
-          cbHashObject = 0;
-    PBYTE pbHashObject = NULL;
-    PBYTE pbHash = NULL;
+    *file_hash = NULL;
 
     RemoveBinaryPrefix(file);
 
@@ -59,7 +48,7 @@ ErrorCode CalcHash(__in Args* args, __out LPWSTR* file_hash, __in LPWSTR file)
                         FILE_SHARE_READ,
                         NULL,                  // Default security
                         OPEN_EXISTING,
-                        FILE_ATTRIBUTE_NORMAL,
+                        FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN,
                         NULL);
     if (hFile == INVALID_HANDLE_VALUE)
     {
@@ -71,120 +60,13 @@ ErrorCode CalcHash(__in Args* args, __out LPWSTR* file_hash, __in LPWSTR file)
                                           file, GetLastError());
             if (SUCCEEDED(hr))
             {
-                WriteConsoleW(GetStdHandle(STD_ERROR_HANDLE), msg, lstrlenW(msg), NULL, NULL);
+                WriteMsg(GetStdHandle(STD_ERROR_HANDLE), msg);
             }
         }
-        status = CALC_HASH_FAILED_TO_OPEN_FILE;
-        goto Cleanup;
+        return CALC_HASH_FAILED_TO_OPEN_FILE;
     }
 
-    // open an algorithm handle
-    if (!NT_SUCCESS(hashStatus = BCryptOpenAlgorithmProvider(&hAlg, BCRYPT_SHA256_ALGORITHM, NULL, 0)))
-    {
-        if (!args->status)
-        {
-            HRESULT hr = StringCchPrintfW(msg,
-                                          _countof(msg),
-                                          L"open an algorithm handle failed: %ld\r\n",
-                                          hashStatus);
-            if (SUCCEEDED(hr))
-            {
-                WriteConsoleW(GetStdHandle(STD_ERROR_HANDLE), msg, lstrlenW(msg), NULL, NULL);
-            }
-        }
-        status = CALC_HASH_FAILED_TO_OPEN_ALG_HANDLE;
-        goto Cleanup;
-    }
-
-    // calculate the size of the buffer to hold the hash object
-    if (!NT_SUCCESS(hashStatus = BCryptGetProperty(hAlg, BCRYPT_OBJECT_LENGTH, (PBYTE)&cbHashObject, sizeof(DWORD), &cbData, 0)))
-    {
-        if (!args->status)
-        {
-            HRESULT hr = StringCchPrintfW(msg,
-                                          _countof(msg),
-                                          L"hash buffer size allocation failed, err: %ld\r\n",
-                                          hashStatus);
-            if (SUCCEEDED(hr))
-            {
-                WriteConsoleW(GetStdHandle(STD_ERROR_HANDLE), msg, lstrlenW(msg), NULL, NULL);
-            }
-        }
-        status = CALC_HASH_FAILED_TO_ALLOCATE_HASH_BUFFER_SIZE;
-        goto Cleanup;
-    }
-
-    // allocate the hash object on the heap
-    pbHashObject = (PBYTE)HeapAlloc(GetProcessHeap(), 0, cbHashObject);
-    if (NULL == pbHashObject)
-    {
-        if (!args->status)
-        {
-            HRESULT hr = StringCchPrintfW(msg,
-                                          _countof(msg),
-                                          L"memory allocation for hash object failed\r\n");
-            if (SUCCEEDED(hr))
-            {
-                WriteConsoleW(GetStdHandle(STD_ERROR_HANDLE), msg, lstrlenW(msg), NULL, NULL);
-            }
-        }
-        status = CALC_HASH_FAILED_TO_ALLOCATE_HASH_OBJECT;
-        goto Cleanup;
-    }
-
-    // calculate the length of the hash
-    if (!NT_SUCCESS(hashStatus = BCryptGetProperty(hAlg, BCRYPT_HASH_LENGTH, (PBYTE)&cbHash, sizeof(DWORD), &cbData, 0)))
-    {
-        if (!args->status)
-        {
-            HRESULT hr = StringCchPrintfW(msg,
-                                          _countof(msg),
-                                          L"hash length calculation failed: %ld\r\n",
-                                          hashStatus);
-            if (SUCCEEDED(hr))
-            {
-                WriteConsoleW(GetStdHandle(STD_ERROR_HANDLE), msg, lstrlenW(msg), NULL, NULL);
-            }
-        }
-        status = CALC_HASH_FAILED_TO_CALC_HASH_LENGTH;
-        goto Cleanup;
-    }
-
-    // allocate the hash buffer on the heap
-    pbHash = (PBYTE)HeapAlloc(GetProcessHeap(), 0, cbHash);
-    if (NULL == pbHash)
-    {
-        if (!args->status)
-        {
-            HRESULT hr = StringCchPrintfW(msg,
-                                          _countof(msg),
-                                          L"memory allocation for hash buffer failed\r\n");
-            if (SUCCEEDED(hr))
-            {
-                WriteConsoleW(GetStdHandle(STD_ERROR_HANDLE), msg, lstrlenW(msg), NULL, NULL);
-            }
-        }
-        status = CALC_HASH_FAILED_TO_ALLOCATE_HASH_BUFFER;
-        goto Cleanup;
-    }
-
-    // create a hash
-    if (!NT_SUCCESS(hashStatus = BCryptCreateHash(hAlg, &hHash, pbHashObject, cbHashObject, NULL, 0, 0)))
-    {
-        if (!args->status)
-        {
-            HRESULT hr = StringCchPrintfW(msg,
-                                          _countof(msg),
-                                          L"hash creation failed: %ld\r\n",
-                                          hashStatus);
-            if (SUCCEEDED(hr))
-            {
-                WriteConsoleW(GetStdHandle(STD_ERROR_HANDLE), msg, lstrlenW(msg), NULL, NULL);
-            }
-        }
-        status = CALC_HASH_FAILED_TO_CREATE_HASH;
-        goto Cleanup;
-    }
+    Sha256Init(&ctx);
 
     while (TRUE)
     {
@@ -198,7 +80,7 @@ ErrorCode CalcHash(__in Args* args, __out LPWSTR* file_hash, __in LPWSTR file)
                                               GetLastError());
                 if (SUCCEEDED(hr))
                 {
-                    WriteConsoleW(GetStdHandle(STD_ERROR_HANDLE), msg, lstrlenW(msg), NULL, NULL);
+                    WriteMsg(GetStdHandle(STD_ERROR_HANDLE), msg);
                 }
             }
             status = CALC_HASH_FAILED_TO_READ;
@@ -210,45 +92,13 @@ ErrorCode CalcHash(__in Args* args, __out LPWSTR* file_hash, __in LPWSTR file)
             break;
         }
 
-        // hash some data
-        if (!NT_SUCCESS(hashStatus = BCryptHashData(hHash, (PBYTE)buffer, dwBytesRead, 0)))
-        {
-            if (!args->status)
-            {
-                HRESULT hr = StringCchPrintfW(msg,
-                                              _countof(msg),
-                                              L"data hashing failed: %ld\r\n",
-                                              hashStatus);
-                if (SUCCEEDED(hr))
-                {
-                    WriteConsoleW(GetStdHandle(STD_ERROR_HANDLE), msg, lstrlenW(msg), NULL, NULL);
-                }
-            }
-            status = CALC_HASH_FAILED_TO_HASH;
-            goto Cleanup;
-        }
+        Sha256Update(&ctx, buffer, dwBytesRead);
     }
 
-    // close the hash
-    if (!NT_SUCCESS(hashStatus = BCryptFinishHash(hHash, pbHash, cbHash, 0)))
-    {
-        if (!args->status)
-        {
-            HRESULT hr = StringCchPrintfW(msg,
-                                          _countof(msg),
-                                          L"hash finalization failed: %ld\r\n",
-                                          hashStatus);
-            if (SUCCEEDED(hr))
-            {
-                WriteConsoleW(GetStdHandle(STD_ERROR_HANDLE), msg, lstrlenW(msg), NULL, NULL);
-            }
-        }
-        status = CALC_HASH_FAILED_TO_FINISH_HASH;
-        goto Cleanup;
-    }
+    Sha256Final(&ctx, digest);
 
     // Output the hash
-    *file_hash = malloc((cbHash * 2 + 1) * sizeof(WCHAR));
+    *file_hash = malloc((SHA256_DIGEST_SIZE * 2 + 1) * sizeof(WCHAR));
     if (*file_hash == NULL)
     {
         if (!args->status)
@@ -258,49 +108,20 @@ ErrorCode CalcHash(__in Args* args, __out LPWSTR* file_hash, __in LPWSTR file)
                                           L"memory allocation for file hash failed\r\n");
             if (SUCCEEDED(hr))
             {
-                WriteConsoleW(GetStdHandle(STD_ERROR_HANDLE), msg, lstrlenW(msg), NULL, NULL);
+                WriteMsg(GetStdHandle(STD_ERROR_HANDLE), msg);
             }
         }
         status = CALC_HASH_FAILED_TO_ALLOCATE_FILE_HASH;
         goto Cleanup;
     }
 
-    for (DWORD i = 0; i < cbHash; i++)
+    for (DWORD i = 0; i < SHA256_DIGEST_SIZE; i++)
     {
-        StringCchPrintfW((*file_hash) + i * 2, 3, L"%02x", pbHash[i]);
+        StringCchPrintfW((*file_hash) + i * 2, 3, L"%02x", digest[i]);
     }
 
 Cleanup:
-
-    if (hFile)
-    {
-        CloseHandle(hFile);
-    }
-
-    if (hAlg)
-    {
-        BCryptCloseAlgorithmProvider(hAlg, 0);
-    }
-
-    if (hHash)
-    {
-        BCryptDestroyHash(hHash);
-    }
-
-    if (pbHashObject)
-    {
-        HeapFree(GetProcessHeap(), 0, pbHashObject);
-    }
-
-    if (pbHash)
-    {
-        HeapFree(GetProcessHeap(), 0, pbHash);
-    }
-
-    if (status != SUCCESS)
-    {
-        *file_hash = NULL;
-    }
+    CloseHandle(hFile);
 
     return status;
 }
@@ -313,11 +134,29 @@ void WriteFileUTF8(__in HANDLE handle, __in LPWSTR msg)
         LPSTR utf8Msg = (LPSTR)malloc(utf8Size);
         if (utf8Msg)
         {
+            // lpNumberOfBytesWritten must not be NULL before Windows 8
+            DWORD written = 0;
+
             // convert UTF-16 to UTF-8
             WideCharToMultiByte(CP_UTF8, 0, msg, -1, utf8Msg, utf8Size, NULL, NULL);
-            WriteFile(handle, utf8Msg, utf8Size - 1, NULL, NULL); // -1, um das Nullterminierungszeichen nicht zu schreiben
+            WriteFile(handle, utf8Msg, utf8Size - 1, &written, NULL); // -1 to not write the null terminator
             free(utf8Msg);
         }
+    }
+}
+
+// writes UTF-16 to a console, or UTF-8 when the handle is redirected to a file or pipe
+void WriteMsg(__in HANDLE handle, __in LPWSTR msg)
+{
+    DWORD mode;
+    if (GetConsoleMode(handle, &mode))
+    {
+        DWORD written = 0;
+        WriteConsoleW(handle, msg, lstrlenW(msg), &written, NULL);
+    }
+    else
+    {
+        WriteFileUTF8(handle, msg);
     }
 }
 
@@ -326,7 +165,7 @@ ErrorCode PrintHash(__in Args* args, __in LPWSTR userInputFilePath, __in LPWSTR 
     // get full path from user input path, remove the file and append fileName so we get
     // a clean absolute file path
     WCHAR absPath[MAX_PATH];
-    if (GetFullPathNameW(userInputFilePath, MAX_PATH, absPath, NULL) == 0 || absPath == NULL)
+    if (GetFullPathNameW(userInputFilePath, MAX_PATH, absPath, NULL) == 0)
     {
         return PRINT_HASH_FAILED_GET_FULL_PATH_NAME;
     }
@@ -365,16 +204,7 @@ ErrorCode PrintHash(__in Args* args, __in LPWSTR userInputFilePath, __in LPWSTR 
                 {
                     return PRINT_HASH_FAILED_STRING_CAT3;
                 }
-                HANDLE handle = GetStdHandle(STD_OUTPUT_HANDLE);
-                DWORD mode;
-                if (GetConsoleMode(handle, &mode))
-                {
-                    WriteConsoleW(handle, msg, lstrlenW(msg), NULL, NULL);
-                }
-                else // redirect
-                {
-                    WriteFileUTF8(handle, msg);
-                }
+                WriteMsg(GetStdHandle(STD_OUTPUT_HANDLE), msg);
             }
             // if the user passed a relative file with .\, ..\ and so on, we
             // need to concatenate the inputFilePath and the given fileName
@@ -404,15 +234,7 @@ ErrorCode PrintHash(__in Args* args, __in LPWSTR userInputFilePath, __in LPWSTR 
                 {
                     return PRINT_HASH_FAILED_STRING_CAT4;
                 }
-                HANDLE handle = GetStdHandle(STD_OUTPUT_HANDLE);
-                DWORD mode;
-                if (GetConsoleMode(handle, &mode))
-                {
-                    WriteConsoleW(handle, msg, lstrlenW(msg), NULL, NULL);
-                } else // redirect
-                {
-                    WriteFileUTF8(handle, msg);
-                }
+                WriteMsg(GetStdHandle(STD_OUTPUT_HANDLE), msg);
             }
         }
         // in case of an absolute path the absolute path shall be used
@@ -426,16 +248,7 @@ ErrorCode PrintHash(__in Args* args, __in LPWSTR userInputFilePath, __in LPWSTR 
             {
                 return PRINT_HASH_FAILED_STRING_CAT5;
             }
-            HANDLE handle = GetStdHandle(STD_OUTPUT_HANDLE);
-            DWORD mode;
-            if (GetConsoleMode(handle, &mode))
-            {
-                WriteConsoleW(handle, msg, lstrlenW(msg), NULL, NULL);
-            }
-            else // redirect
-            {
-                WriteFileUTF8(handle, msg);
-            }
+            WriteMsg(GetStdHandle(STD_OUTPUT_HANDLE), msg);
         }
     }
     return SUCCESS;
@@ -457,7 +270,7 @@ ErrorCode ParseLine(__in Args* args, __out FileHash* fh, __in int line_num, __in
                                           line_num);
             if (SUCCEEDED(hr))
             {
-                WriteConsoleW(GetStdHandle(STD_ERROR_HANDLE), msg, lstrlenW(msg), NULL, NULL);
+                WriteMsg(GetStdHandle(STD_ERROR_HANDLE), msg);
             }
         }
         return PARSE_LINE_INVALID_HASH_TOKEN;
@@ -473,7 +286,7 @@ ErrorCode ParseLine(__in Args* args, __out FileHash* fh, __in int line_num, __in
                                           line_num);
             if (SUCCEEDED(hr))
             {
-                WriteConsoleW(GetStdHandle(STD_ERROR_HANDLE), msg, lstrlenW(msg), NULL, NULL);
+                WriteMsg(GetStdHandle(STD_ERROR_HANDLE), msg);
             }
         }
         return PARSE_LINE_INVALID_HASH_LENGTH;
@@ -490,7 +303,7 @@ ErrorCode ParseLine(__in Args* args, __out FileHash* fh, __in int line_num, __in
                                           line_num);
             if (SUCCEEDED(hr))
             {
-                WriteConsoleW(GetStdHandle(STD_ERROR_HANDLE), msg, lstrlenW(msg), NULL, NULL);
+                WriteMsg(GetStdHandle(STD_ERROR_HANDLE), msg);
             }
         }
         return PARSE_LINE_INAVLID_FILE;
@@ -531,6 +344,8 @@ ErrorCode VerifyChecksums(__in Args* args)
     CHAR buffer[LINE_BUFFER_SIZE] = { 0 };
     CHAR lineBuffer[LINE_BUFFER_SIZE] = { 0 };
     DWORD dwBytesRead;
+    BOOL readFailed = FALSE;
+    DWORD readError = 0;
     UINT lineIndex = 0;
     int lineNum = 1;
     FileHash* head = NULL;
@@ -560,15 +375,26 @@ ErrorCode VerifyChecksums(__in Args* args)
                                           GetLastError());
             if (SUCCEEDED(hr))
             {
-                WriteConsoleW(GetStdHandle(STD_ERROR_HANDLE), msg, lstrlenW(msg), NULL, NULL);
+                WriteMsg(GetStdHandle(STD_ERROR_HANDLE), msg);
             }
         }
         status = CHECK_SUMS_FAILED_TO_OPEN_SUM_FILE;
         goto Cleanup;
     }
 
-    while (ReadFile(hFile, buffer, LINE_BUFFER_SIZE, &dwBytesRead, NULL) && dwBytesRead > 0)
+    while (TRUE)
     {
+        if (!ReadFile(hFile, buffer, LINE_BUFFER_SIZE, &dwBytesRead, NULL))
+        {
+            readFailed = TRUE;
+            readError = GetLastError();
+            break;
+        }
+        if (dwBytesRead == 0)
+        {
+            break;
+        }
+
         for (UINT i = 0; i < dwBytesRead; i++)
         {
             if (buffer[i] != '\n')
@@ -587,7 +413,7 @@ ErrorCode VerifyChecksums(__in Args* args)
                                                       lineNum, LINE_BUFFER_SIZE);
                         if (SUCCEEDED(hr))
                         {
-                            WriteConsoleW(GetStdHandle(STD_ERROR_HANDLE), msg, lstrlenW(msg), NULL, NULL);
+                            WriteMsg(GetStdHandle(STD_ERROR_HANDLE), msg);
                         }
                     }
                     status = CHECK_SUMS_LINE_TOO_LONG;
@@ -616,7 +442,7 @@ ErrorCode VerifyChecksums(__in Args* args)
                                                       lineNum);
                         if (SUCCEEDED(hr))
                         {
-                            WriteConsoleW(GetStdHandle(STD_ERROR_HANDLE), msg, lstrlenW(msg), NULL, NULL);
+                            WriteMsg(GetStdHandle(STD_ERROR_HANDLE), msg);
                         }
                     }
                     status = CHECK_SUMS_FAILED_TO_ALLOCATE_WIDE_BUFFER1;
@@ -636,7 +462,7 @@ ErrorCode VerifyChecksums(__in Args* args)
                                                       lineNum);
                         if (SUCCEEDED(hr))
                         {
-                            WriteConsoleW(GetStdHandle(STD_ERROR_HANDLE), msg, lstrlenW(msg), NULL, NULL);
+                            WriteMsg(GetStdHandle(STD_ERROR_HANDLE), msg);
                         }
                     }
                     status = CHECK_SUMS_FAILED_TO_ALLOCATE_FILE_HASH1;
@@ -654,7 +480,7 @@ ErrorCode VerifyChecksums(__in Args* args)
                                                       lineNum);
                         if (SUCCEEDED(hr))
                         {
-                            WriteConsoleW(GetStdHandle(STD_ERROR_HANDLE), msg, lstrlenW(msg), NULL, NULL);
+                            WriteMsg(GetStdHandle(STD_ERROR_HANDLE), msg);
                         }
                     }
                     free(fh);
@@ -709,7 +535,7 @@ ErrorCode VerifyChecksums(__in Args* args)
                                               lineNum);
                 if (SUCCEEDED(hr))
                 {
-                    WriteConsoleW(GetStdHandle(STD_ERROR_HANDLE), msg, lstrlenW(msg), NULL, NULL);
+                    WriteMsg(GetStdHandle(STD_ERROR_HANDLE), msg);
                 }
             }
             status = CHECK_SUMS_FAILED_TO_ALLOCATE_WIDE_BUFFER2;
@@ -729,7 +555,7 @@ ErrorCode VerifyChecksums(__in Args* args)
                                               lineNum);
                 if (SUCCEEDED(hr))
                 {
-                    WriteConsoleW(GetStdHandle(STD_ERROR_HANDLE), msg, lstrlenW(msg), NULL, NULL);
+                    WriteMsg(GetStdHandle(STD_ERROR_HANDLE), msg);
                 }
             }
             status = CHECK_SUMS_FAILED_TO_ALLOCATE_FILE_HASH2;
@@ -747,7 +573,7 @@ ErrorCode VerifyChecksums(__in Args* args)
                                               lineNum);
                 if (SUCCEEDED(hr))
                 {
-                    WriteConsoleW(GetStdHandle(STD_ERROR_HANDLE), msg, lstrlenW(msg), NULL, NULL);
+                    WriteMsg(GetStdHandle(STD_ERROR_HANDLE), msg);
                 }
             }
         }
@@ -775,17 +601,17 @@ ErrorCode VerifyChecksums(__in Args* args)
         }
     }
 
-    if (GetLastError() != 0)
+    if (readFailed)
     {
         if (!args->status)
         {
             HRESULT hr = StringCchPrintfW(msg,
                                           _countof(msg),
                                           L"file read failed: %lu\r\n",
-                                          GetLastError());
+                                          readError);
             if (SUCCEEDED(hr))
             {
-                WriteConsoleW(GetStdHandle(STD_ERROR_HANDLE), msg, lstrlenW(msg), NULL, NULL);
+                WriteMsg(GetStdHandle(STD_ERROR_HANDLE), msg);
             }
         }
         status = CHECK_SUMS_FAILED_TO_READ;
@@ -813,7 +639,7 @@ ErrorCode VerifyChecksums(__in Args* args)
                                               current->file);
                 if (SUCCEEDED(hr))
                 {
-                    WriteConsoleW(GetStdHandle(STD_OUTPUT_HANDLE), msg, lstrlenW(msg), NULL, NULL);
+                    WriteMsg(GetStdHandle(STD_OUTPUT_HANDLE), msg);
                 }
             }
         }
@@ -827,7 +653,7 @@ ErrorCode VerifyChecksums(__in Args* args)
                                               current->file);
                 if (SUCCEEDED(hr))
                 {
-                    WriteConsoleW(GetStdHandle(STD_OUTPUT_HANDLE), msg, lstrlenW(msg), NULL, NULL);
+                    WriteMsg(GetStdHandle(STD_OUTPUT_HANDLE), msg);
                 }
             }
             status = CHECK_SUM_CHECKSUM_FAILED;
@@ -843,12 +669,12 @@ ErrorCode VerifyChecksums(__in Args* args)
                                       L"checksum failed\r\n");
         if (SUCCEEDED(hr))
         {
-            WriteConsoleW(GetStdHandle(STD_OUTPUT_HANDLE), msg, lstrlenW(msg), NULL, NULL);
+            WriteMsg(GetStdHandle(STD_OUTPUT_HANDLE), msg);
         }
     }
 
 Cleanup:
-    if (hFile)
+    if (hFile != NULL && hFile != INVALID_HANDLE_VALUE)
     {
         CloseHandle(hFile);
     }

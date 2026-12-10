@@ -11,10 +11,10 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="args.cpp">
+    <ClCompile Include="args.cc">
       <Filter>src</Filter>
     </ClCompile>
-    <ClCompile Include="sha256.cpp">
+    <ClCompile Include="utils.cc">
       <Filter>src</Filter>
     </ClCompile>
   </ItemGroup>

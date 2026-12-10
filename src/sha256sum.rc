@@ -1,0 +1,73 @@
+#define APSTUDIO_READONLY_SYMBOLS
+
+#include "version.h"
+
+#define APSTUDIO_HIDDEN_SYMBOLS
+#include <windows.h>
+#undef APSTUDIO_HIDDEN_SYMBOLS
+
+#include <winres.h>
+
+#ifdef __MINGW32__
+#include <winuser.h>
+#endif // __MINGW32__
+
+#undef APSTUDIO_READONLY_SYMBOLS
+
+// Embed manifest
+#if defined(__MINGW32__) || defined(__clang__)
+CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "sha256sum.manifest"
+#endif // __MINGW32__ || __clang__
+
+// Embed icon
+101 ICON "sha256.ico"
+
+// US English, to match the "040904B0" string block and the Translation below.
+#if !defined(AFX_RESOURCE_DLL) || defined(AFX_TARG_ENU)
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+#endif
+
+// Version Information
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION MAJOR_VERSION, MINOR_VERSION, PATCH_VERSION
+ PRODUCTVERSION MAJOR_VERSION, MINOR_VERSION, PATCH_VERSION
+ FILEFLAGSMASK VS_FFI_FILEFLAGSMASK // 0x0000003F
+// VS_FF_PRERELEASE marks a pre-1.0 build (version tools show it); it drops
+// off by itself once MAJOR_VERSION reaches 1.
+#if MAJOR_VERSION == 0
+ #define PRERELEASE_FLAG VS_FF_PRERELEASE // 0x00000002L
+#else
+ #define PRERELEASE_FLAG 0
+#endif
+#ifdef _DEBUG
+ FILEFLAGS VS_FF_DEBUG | PRERELEASE_FLAG // 0x00000001L // Debug build
+#else
+ FILEFLAGS VS_FF_RELEASE | PRERELEASE_FLAG // 0x00000000L // Release build
+#endif  // _DEBUG
+ FILEOS VOS_NT_WINDOWS32 // 0x00040004L (Windows NT and later)
+ FILETYPE VFT_APP // 0x00000001L
+ FILESUBTYPE VFT2_UNKNOWN // 0x00000000L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0" // 0x0409 = US English, 0x04B0 = Unicode (1200)
+        BEGIN
+            VALUE "Comments",         COMMENTS
+            VALUE "CompanyName",      COMPANYNAME
+            VALUE "FileDescription",  FILE_DESCRIPT
+            VALUE "FileVersion",      VERSION_STRING
+            VALUE "InternalName",     INTERNAL_NAME
+            VALUE "LegalCopyright",   LEGAL_COPYRIGHT
+            VALUE "LegalTrademarks",  TRADEMARKS
+            VALUE "OriginalFilename", ORIG_FILENAME
+            VALUE "ProductName",      PRODUCT_NAME
+            VALUE "ProductVersion",   VERSION_STRING
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        // Must match the language/codepage of the StringFileInfo block above.
+        VALUE "Translation", 0x0409, 1200
+    END
+END
+

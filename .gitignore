@@ -1,5 +1,35 @@
-*.obj
-*.exe
-x64/
-.vs/
+# OS Stuff
+.DS_Store
+.eslintcache
+.directory
+Thumbs.db
+__pycache__/
+
+# MSVS Stuff
 *.vcxproj.user
+*.tlog
+*.vs/
+.vs/
+/.idea/
+*.rsuser
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+/x64/
+/x86/
+
+# Build stuff
+build.log
+*.lib
+*.dll
+*.exp
+*.obj
+*.o
+*.lo
+*.a
+*.res
+*.pdb
+*.stamp
+*.ilk
+out/

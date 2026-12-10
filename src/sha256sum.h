@@ -1,8 +1,9 @@
-#pragma once
+#ifndef SHA256SUM_SHA256SUM_H_
+#define SHA256SUM_SHA256SUM_H_
 
-#include <errno.h>
-#include <windows.h>
-#include <stdio.h>
+// Main header file
+
+#include "sha256_core.h"
 
 typedef enum errorCode
 {
@@ -77,16 +78,21 @@ typedef struct prog_args
 extern "C" {
 #endif
 
-ErrorCode ParseArgs(__out Args*, __in int, __in LPWSTR[]);
+// SAL 2 spellings: MinGW leaves __in/__out undefined in C++, where they
+// collide with identifiers used inside libstdc++.
+ErrorCode ParseArgs(_Out_ Args*, _In_ int, _In_ LPWSTR[]);
 
-ErrorCode CalcHash(__in Args*, __out LPWSTR*, __in LPWSTR);
-ErrorCode PrintHash(__in Args*, __in LPWSTR, __in LPWSTR);
-ErrorCode VerifyChecksums(__in Args*);
+ErrorCode CalcHash(_In_ Args*, _Out_ LPWSTR*, _In_ LPWSTR);
+ErrorCode PrintHash(_In_ Args*, _In_ LPWSTR, _In_ LPWSTR);
+ErrorCode VerifyChecksums(_In_ Args*);
 
-void WriteFileUTF8(__in HANDLE, __in LPWSTR);
-WCHAR PathFindSeparator(__in LPWSTR, __in size_t);
-BOOL PathRemoveFileName(__out_ecount(MAX_PATH) LPWSTR, __in LPWSTR);
+void WriteFileUTF8(_In_ HANDLE, _In_ LPWSTR);
+void WriteMsg(_In_ HANDLE, _In_ LPWSTR);
+WCHAR PathFindSeparator(_In_ LPWSTR, _In_ size_t);
+BOOL PathRemoveFileName(_Out_writes_(MAX_PATH) LPWSTR, _In_ LPWSTR);
 
 #ifdef __cplusplus
 }
 #endif
+
+#endif // SHA256SUM_SHA256SUM_H_
