@@ -39,11 +39,11 @@ jobs:
           msbuild sha256sum.sln /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v${{ matrix.platform_toolset }}
 
       - name: Run Tests
-        run: vstest.console .\x64\Release\tests.dll
+        run: vstest.console .\tests\x64\Release\tests.dll
 
       - name: Rename Executable
         run: |
-          move .\x64\Release\sha256sum.exe .\sha256sum-msvcv${{ matrix.platform_toolset }}.exe
+          move .\bin\x64\Release\sha256sum.exe .\sha256sum-msvcv${{ matrix.platform_toolset }}.exe
 
       - name: Generate SHA256SUM
         run: |
