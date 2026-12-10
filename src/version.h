@@ -64,10 +64,10 @@
 
 #define VERSION_STRING _VERSION(MAJOR_VERSION, MINOR_VERSION, PATCH_VERSION)
 
-#define FILE_DESCRIPT L"SHA256 Checksum Utility" // File description
-#define INTERNAL_NAME L"sha256sum"               // Internal name
-#define ORIG_FILENAME L"sha256sum.exe"           // Original file name
-#define PRODUCT_NAME  L"SHA256Sum"               // Product name
+#define FILE_DESCRIPT L"SHA-256 Checksum Utility" // File description
+#define INTERNAL_NAME L"sha256sum"                // Internal name
+#define ORIG_FILENAME L"sha256sum.exe"            // Original file name
+#define PRODUCT_NAME  L"SHA256Sum"                // Product name
 
 #ifndef VS_FF_RELEASE
  #define VS_FF_RELEASE 0x00000000L
